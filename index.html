@@ -204,10 +204,16 @@ function renderResults(){
   }).join('');
 }
 
+// clear results when the search box is emptied (typing, backspacing, or the box's own ✕)
+let searchGen=0;
+$('#q').addEventListener('input',()=>{
+  if(!$('#q').value.trim()){searchGen++;results=[];renderResults();status('')}
+});
 $('#sf').addEventListener('submit',async e=>{
   e.preventDefault();
   const q=$('#q').value.trim();if(!q)return;
   $('#q').blur();
+  const gen=++searchGen;
   results=[];renderResults();status('Searching…');
   let found=[];
   try{
@@ -215,7 +221,8 @@ $('#sf').addEventListener('submit',async e=>{
     const seen=new Set();
     found=(d.results||[]).map(fromItunes).filter(m=>m.title&&!seen.has(m.trackId)&&seen.add(m.trackId));
   }catch{}
-  if(!found.length){try{found=await wiki(q)}catch{}}
+  if(!found.length&&gen===searchGen){try{found=await wiki(q)}catch{}}
+  if(gen!==searchGen)return; // box was cleared or a newer search started
   results=found;
   renderResults();
   status(results.length?'':'No movies found. Try another title, or check your connection.');
