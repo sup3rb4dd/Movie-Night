@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Movie Night</title>
+<meta name="theme-color" content="#8e1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Movie Night">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8e1020,#360610);--panel:light-dark(#a3192b,#4c0d18);--line:light-dark(#c0364a,#6d1a27);--ink:#fff6ec;--muted:light-dark(#ffd9d2,#e3b4b0);--acc:#ffcf33;--accink:#2a0a0e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+h1,h2,.pt{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{min-height:44px;border-radius:10px;border:0;padding:0 18px;font-weight:700;cursor:pointer;background:var(--acc);color:var(--accink)}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--muted)}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:2px dashed var(--line)}
+h1{font-size:clamp(40px,9vw,64px)}
+header p{margin:4px 0 0}
+#pick{min-height:56px;font-size:19px;padding:0 26px;box-shadow:0 4px 0 #b8860b}
+#pick:active{transform:translateY(2px);box-shadow:0 2px 0 #b8860b}
+#stage{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;align-items:center;margin:22px 0;padding:18px;background:var(--panel);border-radius:16px}
+#stage[hidden]{display:none}
+#stage.spin{grid-template-columns:minmax(0,220px)}
+.win h2{font-size:clamp(30px,6vw,44px)}
+.win p{margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+@media(max-width:560px){#stage{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}#stage .poster{width:200px}.win .row{justify-content:center}}
+#sf{display:flex;gap:10px;margin:22px 0 8px}
+#q{flex:1;min-height:48px;font-size:16px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:#fff6ec;color:#2a0a0e}
+#status{min-height:1.5em;margin:0 0 6px}
+#results{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:10px}
+#results li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px;background:var(--panel);border-radius:12px}
+#results .poster{width:64px}
+#results .poster .pt{font-size:11px}
+#results b{display:block;font-size:17px}
+#results small{display:block;color:var(--muted)}
+@media(max-width:480px){#results li{grid-template-columns:56px minmax(0,1fr)}#results li button{grid-column:1/-1}}
+h2.sec{font-size:28px;margin:26px 0 12px}
+#grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px}
+#grid li{position:relative}
+#grid .rm{position:absolute;top:6px;right:6px;min-height:36px;width:36px;padding:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1}
+#grid .cap{margin:6px 0 0;font-size:14px;font-weight:600;line-height:1.3}
+#empty{padding:28px;border:2px dashed var(--line);border-radius:14px;text-align:center}
+.poster{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.poster .pt{position:relative;font-size:clamp(16px,4vw,22px);text-shadow:0 2px 6px rgba(0,0,0,.5);overflow-wrap:anywhere}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.poster.big{width:100%}
+.poster.big .pt{font-size:30px}
+#mode{font-size:13px;margin-top:28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Movie Night</h1>
+    <p class="muted" id="count">Loading your bucket…</p>
+  </div>
+  <button id="pick" disabled>Pick a movie</button>
+</header>
+
+<section id="stage" hidden aria-live="polite"></section>
+
+<form id="sf" role="search">
+  <input id="q" type="search" placeholder="Search for a movie…" autocomplete="off" aria-label="Search for a movie">
+  <button type="submit">Search</button>
+</form>
+<p id="status" class="muted" aria-live="polite"></p>
+<ul id="results"></ul>
+
+<h2 class="sec">The bucket</h2>
+<ul id="grid"></ul>
+<p id="empty" class="muted" hidden>The bucket is empty. Search for a movie above to add the first one.</p>
+<p id="mode" class="muted"></p>
+</main>
+
+<script>
+/* ===== SETUP: paste your Firebase config here (from Firebase console > Project settings > Your apps) ===== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCu41OY5Ig33VyH5TnO7bOJrhpyP3CGFuY",
+  authDomain: "movie-night-796c5.firebaseapp.com",
+  projectId: "movie-night-796c5",
+  storageBucket: "movie-night-796c5.firebasestorage.app",
+  messagingSenderId: "454730829993",
+  appId: "1:454730829993:web:f20b117506f28ce05e99b8"
+};
+const BUCKET = "NUyNs1s_-SCXOxAt"; // your shared bucket code; both phones use the same file so they share it
+/* ======================================================================================================= */
+</script>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pal=[['#1d3557','#e63946'],['#2b2d42','#8d99ae'],['#264653','#e9c46a'],['#3c1642','#f72585'],['#0b3d20','#88d498'],['#432818','#ffb703']];
+let store=null,pool=[],results=[],picking=false,winner=null;
+const status=t=>{$('#status').textContent=t};
+
+function hash(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)}
+function poster(m,big){
+  const [a,b]=pal[hash(m.title)%pal.length];
+  const img=/^https:\/\//.test(m.poster||'')?`<img src="${esc(m.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'';
+  return `<div class="poster${big?' big':''}" style="background:linear-gradient(160deg,${a},${b})">${img}<span class="pt">${esc(m.title)}</span></div>`;
+}
+// hide a poster image that fails to load, showing the coloured title card underneath
+document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
+
+const meta=m=>[m.year,m.genre,m.runtime?m.runtime+' min':''].filter(Boolean).join(' · ');
+const idOf=m=>m.trackId?('it'+m.trackId):(String(m.title)+'-'+(m.year||'')).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80);
+
+/* ---- Movie search: Apple iTunes Search API (free, no key), via JSONP ---- */
+let jp=0;
+function itunes(q){
+  return new Promise((res,rej)=>{
+    const cb='__it'+(++jp),s=document.createElement('script');
+    const t=setTimeout(()=>{cleanup();rej(new Error('timeout'))},10000);
+    function cleanup(){clearTimeout(t);delete window[cb];s.remove()}
+    window[cb]=d=>{cleanup();res(d)};
+    s.onerror=()=>{cleanup();rej(new Error('network'))};
+    s.src='https://itunes.apple.com/search?media=movie&entity=movie&limit=12&country=US&term='+encodeURIComponent(q)+'&callback='+cb;
+    document.head.appendChild(s);
+  });
+}
+function fromItunes(r){
+  const y=(r.releaseDate||'').slice(0,4);
+  const blurb=String(r.shortDescription||r.longDescription||'');
+  return{
+    trackId:r.trackId||'',
+    title:String(r.trackName||'').slice(0,120),
+    year:y,
+    genre:String(r.primaryGenreName||'').slice(0,30),
+    runtime:r.trackTimeMillis?Math.round(r.trackTimeMillis/60000):'',
+    blurb:blurb.length>180?blurb.slice(0,177).replace(/\s+\S*$/,'')+'…':blurb,
+    poster:String(r.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/600x900bb.')
+  };
+}
+
+/* ---- Storage: Firebase when configured, otherwise this phone only ---- */
+function localStore(){
+  const K='movienight-'+BUCKET;let cb=()=>{};
+  const read=()=>{try{return JSON.parse(localStorage.getItem(K))||[]}catch{return[]}};
+  const write=a=>{try{localStorage.setItem(K,JSON.stringify(a))}catch{}cb(a)};
+  return{
+    sub(f){cb=f;f(read())},
+    async add(m){const a=read().filter(x=>x.id!==m.id);a.push(m);write(a)},
+    async del(id){write(read().filter(x=>x.id!==id))}
+  };
+}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function firebaseStore(){
+  const v='10.12.2',base=`https://www.gstatic.com/firebasejs/${v}/`;
+  await loadScript(base+'firebase-app-compat.js');
+  await Promise.all([loadScript(base+'firebase-auth-compat.js'),loadScript(base+'firebase-firestore-compat.js')]);
+  firebase.initializeApp(FIREBASE_CONFIG);
+  await firebase.auth().signInAnonymously();
+  const col=firebase.firestore().collection('buckets').doc(BUCKET).collection('movies');
+  return{
+    sub(f){col.onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id}))),err=>status('Couldn’t load the bucket: '+err.message))},
+    add(m){return col.doc(m.id).set(m)},
+    del(id){return col.doc(id).delete()}
+  };
+}
+
+/* ---- Rendering ---- */
+function renderPool(){
+  const n=pool.length;
+  $('#count').textContent=n?`${n} movie${n===1?'':'s'} in the bucket`:'Nothing in the bucket yet';
+  $('#grid').innerHTML=pool.map(m=>`<li>${poster(m)}<button class="rm" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.title)}">×</button><p class="cap">${esc(m.title)}</p></li>`).join('');
+  $('#empty').hidden=n>0;
+  $('#pick').disabled=n<1||picking;
+}
+function renderResults(){
+  $('#results').innerHTML=results.map((m,i)=>{
+    const inPool=pool.some(p=>p.id===idOf(m));
+    return `<li>${poster(m)}<div><b>${esc(m.title)}</b><small>${esc(meta(m))}</small></div><button data-i="${i}"${inPool?' disabled':''}>${inPool?'In bucket':'Add'}</button></li>`;
+  }).join('');
+}
+
+$('#sf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const q=$('#q').value.trim();if(!q)return;
+  $('#q').blur();
+  results=[];renderResults();status('Searching…');
+  try{
+    const d=await itunes(q);
+    const seen=new Set();
+    results=(d.results||[]).map(fromItunes).filter(m=>m.title&&!seen.has(m.trackId)&&seen.add(m.trackId));
+    renderResults();
+    status(results.length?'':'No movies found. Try another title, or check the spelling.');
+  }catch{
+    status('Search didn’t work just now. Check your connection and try again.');
+  }
+});
+
+$('#results').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-i]');if(!b)return;
+  const m=results[+b.dataset.i];if(!m)return;
+  const id=idOf(m);
+  if(pool.some(p=>p.id===id)){status('That one is already in the bucket.');return}
+  b.disabled=true;
+  try{await store.add({...m,id,addedAt:Date.now()});b.textContent='In bucket';status(`Added ${m.title}.`)}
+  catch{b.disabled=false;status('Couldn’t save that. Try again.')}
+});
+
+async function removeId(id){try{await store.del(id)}catch{status('Couldn’t remove that one. Try again.')}}
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('.rm');if(b)removeId(b.dataset.id)});
+
+function showWinner(){
+  const w=winner,st=$('#stage');
+  st.classList.remove('spin');
+  st.innerHTML=poster(w,true)+`<div class="win"><p class="muted">Tonight you're watching</p><h2>${esc(w.title)}</h2><p class="muted">${esc(meta(w))}</p>${w.blurb?`<p>${esc(w.blurb)}</p>`:''}<div class="row"><button id="again">Pick again</button><button class="ghost" id="watched">Watched it, remove</button></div></div>`;
+}
+function pick(){
+  if(picking||!pool.length)return;
+  picking=true;$('#pick').disabled=true;
+  winner=pool[Math.floor(Math.random()*pool.length)];
+  const st=$('#stage');st.hidden=false;st.classList.add('spin');
+  st.scrollIntoView({behavior:'smooth',block:'nearest'});
+  let n=matchMedia('(prefers-reduced-motion: reduce)').matches||pool.length<2?0:20,i=Math.floor(Math.random()*pool.length);
+  const step=()=>{
+    if(n-->0){st.innerHTML=poster(pool[i++%pool.length],true);setTimeout(step,50+(20-n)*9)}
+    else{showWinner();picking=false;renderPool()}
+  };
+  step();
+}
+$('#pick').addEventListener('click',pick);
+$('#stage').addEventListener('click',e=>{
+  if(e.target.id==='again')pick();
+  if(e.target.id==='watched'&&winner){removeId(winner.id);$('#stage').hidden=true;winner=null}
+});
+
+/* ---- Start ---- */
+(async()=>{
+  if(FIREBASE_CONFIG){
+    try{store=await firebaseStore();$('#mode').textContent='Shared bucket: syncs between your phones.'}
+    catch(err){store=localStore();status('Couldn’t connect to the shared bucket, saving on this phone for now.');$('#mode').textContent='Saved on this phone only.'}
+  }else{
+    store=localStore();$('#mode').textContent='Saved on this phone only. Add Firebase to share it.';
+  }
+  store.sub(a=>{pool=a.slice().sort((x,y)=>(x.addedAt||0)-(y.addedAt||0));renderPool();renderResults()});
+})();
+}
+</script>
+</body>
+</html>
