@@ -145,6 +145,24 @@ function fromItunes(r){
   };
 }
 
+/* ---- Backup search: Wikipedia (free, no key, has theatrical posters) ---- */
+async function wiki(q){
+  const u='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=0&gsrlimit=15'
+    +'&prop=pageimages%7Cdescription&piprop=thumbnail&pithumbsize=500&pilicense=any&gsrsearch='+encodeURIComponent(q+' film');
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),10000);
+  try{
+    const r=await fetch(u,{signal:ctl.signal});const d=await r.json();
+    const pages=Object.values(d?.query?.pages||{}).sort((a,b)=>a.index-b.index);
+    return pages.filter(p=>/\bfilm\b/i.test(p.description||'')&&!/\b(series|franchise|character|soundtrack|director|actor|actress|festival)\b/i.test(p.description||'')).map(p=>{
+      const desc=p.description||'',ym=desc.match(/\b(18|19|20)\d{2}\b/);
+      const gm=desc.match(/\b(?:18|19|20)\d{2}\s+(.*?)\s*film\b/i);
+      const genre=gm&&gm[1]?gm[1].replace(/^(american|british|english[- ]language|independent)\s+/i,''):'';
+      return{trackId:'wp'+p.pageid,title:String(p.title).replace(/\s*\([^)]*film\)\s*$/i,'').slice(0,120),year:ym?ym[0]:'',
+        genre:(genre.charAt(0).toUpperCase()+genre.slice(1)).slice(0,30),runtime:'',blurb:desc,poster:p.thumbnail?.source||''};
+    });
+  }finally{clearTimeout(t)}
+}
+
 /* ---- Storage: Firebase when configured, otherwise this phone only ---- */
 function localStore(){
   const K='movienight-'+BUCKET;let cb=()=>{};
@@ -191,15 +209,16 @@ $('#sf').addEventListener('submit',async e=>{
   const q=$('#q').value.trim();if(!q)return;
   $('#q').blur();
   results=[];renderResults();status('Searching…');
+  let found=[];
   try{
     const d=await itunes(q);
     const seen=new Set();
-    results=(d.results||[]).map(fromItunes).filter(m=>m.title&&!seen.has(m.trackId)&&seen.add(m.trackId));
-    renderResults();
-    status(results.length?'':'No movies found. Try another title, or check the spelling.');
-  }catch{
-    status('Search didn’t work just now. Check your connection and try again.');
-  }
+    found=(d.results||[]).map(fromItunes).filter(m=>m.title&&!seen.has(m.trackId)&&seen.add(m.trackId));
+  }catch{}
+  if(!found.length){try{found=await wiki(q)}catch{}}
+  results=found;
+  renderResults();
+  status(results.length?'':'No movies found. Try another title, or check your connection.');
 });
 
 $('#results').addEventListener('click',async e=>{
